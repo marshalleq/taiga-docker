@@ -38,7 +38,7 @@ x-volumes:
 
 services:
   taiga-db:
-    image: postgres:12.3
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: "taiga"
       POSTGRES_USER: "${POSTGRES_USER}"
@@ -84,7 +84,7 @@ services:
         condition: service_started
 
   taiga-async-rabbitmq:
-    image: rabbitmq:3.8-management-alpine
+    image: rabbitmq:4-management-alpine
     environment:
       RABBITMQ_ERLANG_COOKIE: "${RABBITMQ_ERLANG_COOKIE}"
       RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER}"
@@ -114,14 +114,19 @@ services:
       RABBITMQ_USER: "${RABBITMQ_USER}"
       RABBITMQ_PASS: "${RABBITMQ_PASS}"
       TAIGA_SECRET_KEY: "${SECRET_KEY}"
+      # Lets this service check project membership via the real API before
+      # subscribing a client, instead of trusting the JWT alone.
+      TAIGA_API_URL: "http://taiga-back:8000"
     networks:
       - taiga
     depends_on:
       taiga-events-rabbitmq:
         condition: service_started
+      taiga-back:
+        condition: service_started
 
   taiga-events-rabbitmq:
-    image: rabbitmq:3.8-management-alpine
+    image: rabbitmq:4-management-alpine
     environment:
       RABBITMQ_ERLANG_COOKIE: "${RABBITMQ_ERLANG_COOKIE}"
       RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER}"
@@ -142,7 +147,7 @@ services:
       - taiga
 
   taiga-gateway:
-    image: nginx:1.19-alpine
+    image: nginx:stable-alpine
     ports:
       - "9000:80"
     volumes:
