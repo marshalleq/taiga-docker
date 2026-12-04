@@ -1,5 +1,8 @@
 # Taiga Docker
 
+| :information_source: | This is marshalleq's security-hardened fork. `docker-compose.yml` pulls `taiga-back`, `taiga-front`, `taiga-events` and `taiga-protected` from `ghcr.io/marshalleq/*`, built and vulnerability-scanned by each repo's own GitHub Actions workflow on every change to `main`, instead of the upstream `taigaio/*` images. Run `docker compose pull` to get the latest scanned build. |
+|---------------|:----|
+
 | :information_source: | If you're already using taiga-docker, follow this [migration guide](https://docs.taiga.io/upgrades-docker-migrate.html) to use the new `.env` based deployment. |
 |---------------|:----|
 
