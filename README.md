@@ -12,11 +12,11 @@ Upstream `taiga-docker` pulls `taigaio/*:latest` images and infrastructure image
 
 | | Before | After |
 |---|---:|---:|
-| Total | 2,217 | 616 |
-| Critical | 69 | 1 |
-| High | 806 | 159 |
+| Total | 2,217 | 577 |
+| Critical | 69 | 0 |
+| High | 806 | 153 |
 
-**1,601 vulnerabilities eliminated.** `taiga-front` and `taiga-events` now scan at **zero** detected vulnerabilities.
+**1,640 vulnerabilities eliminated.** `taiga-front` and `taiga-events` now scan at **zero** detected vulnerabilities, and nothing in the stack has an open critical.
 
 How it got there:
 - **Own images, built and scanned on every change**: `docker-compose.yml` now pulls `taiga-back`, `taiga-front`, `taiga-events` and `taiga-protected` from `ghcr.io/marshalleq/*` — each one built from source and vulnerability-scanned by its own repo's GitHub Actions on every push to `main`, instead of trusting upstream's stale pre-built images. Run `docker compose pull` any time to get the latest scanned build.
@@ -32,7 +32,9 @@ How it got there:
 - `taiga-back`: 4 CodeQL alerts for clear-text logging of sensitive data in the Jira/Trello importers (beyond the stdout fix above).
 - `taiga-front`: 11 Dependabot alerts, all in build-time-only dev dependencies (`tar`, `cross-spawn`, `fast-xml-parser`, `decode-uri-component`) pulled in by its old gulp/karma toolchain — not present in the shipped image, but still open.
 - `taiga-front-next`: Dependabot alerts aren't enabled on it yet.
-- The remaining 616 image vulnerabilities are mostly unfixed-upstream issues in Postgres/RabbitMQ/nginx's own Alpine base layers, plus some still-open items in `taiga-back`/`taiga-protected`'s Python/OS layer.
+- The remaining 577 image vulnerabilities split into two different waits, not action items:
+  - `postgres:17-alpine`, `rabbitmq:4-management-alpine`, `nginx:stable-alpine` (162 total) are pure vendor images with no Dockerfile of ours — every one of them already has a published fix, just waiting on the upstream image maintainers' next rebuild. Managed through Arcane rather than a script here.
+  - `taiga-back` (222) and `taiga-protected` (193) are our own builds, already rebuilt as of 2026-12-05 to pick up everything fixable today — what's left there has no vendor fix published yet (mostly Debian base-OS packages). Their weekly CI rebuild (Sundays) picks up new fixes automatically; `taiga-protected`'s last rebuild took it from 232 to 193 with 0 criticals.
 - `taiga-front` carries 16 pre-existing failing unit tests, unrelated to security, inherited from upstream.
 
 *(This section is kept current by hand as fixes land — if it looks stale, assume it is and ask.)*
