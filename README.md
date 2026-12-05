@@ -1,14 +1,58 @@
-# Taiga Docker
+# Taiga Docker — security-hardened fork
 
-| :information_source: | This is marshalleq's security-hardened fork. `docker-compose.yml` pulls `taiga-back`, `taiga-front`, `taiga-events` and `taiga-protected` from `ghcr.io/marshalleq/*`, built and vulnerability-scanned by each repo's own GitHub Actions workflow on every change to `main`, instead of the upstream `taigaio/*` images. Run `docker compose pull` to get the latest scanned build. |
-|---------------|:----|
+This is [marshalleq](https://github.com/marshalleq)'s fork of Taiga's official Docker deployment. **Clone this repo to install Taiga** — it's the one place that has the `docker-compose.yml`, `.env` and launch scripts, pulling pre-built, vulnerability-scanned images instead of building from source.
 
-| :information_source: | If you're already using taiga-docker, follow this [migration guide](https://docs.taiga.io/upgrades-docker-migrate.html) to use the new `.env` based deployment. |
-|---------------|:----|
+### Why this fork exists
+
+Upstream `taiga-docker` pulls `taigaio/*:latest` images and infrastructure images (Postgres, RabbitMQ, nginx) that go years without a refresh. A scan of what was actually running turned up thousands of known CVEs sitting in production, a handful of real application-level bugs, and one outright authentication bypass. This fork exists to keep that number near zero on an ongoing basis, not just fix it once.
+
+### What's been done so far (as of 2026-12-05)
+
+**Image vulnerabilities (Trivy, all severities, full image scan):**
+
+| | Before | After |
+|---|---:|---:|
+| Total | 2,217 | 616 |
+| Critical | 69 | 1 |
+| High | 806 | 159 |
+
+**1,601 vulnerabilities eliminated.** `taiga-front` and `taiga-events` now scan at **zero** detected vulnerabilities.
+
+How it got there:
+- **Own images, built and scanned on every change**: `docker-compose.yml` now pulls `taiga-back`, `taiga-front`, `taiga-events` and `taiga-protected` from `ghcr.io/marshalleq/*` — each one built from source and vulnerability-scanned by its own repo's GitHub Actions on every push to `main`, instead of trusting upstream's stale pre-built images. Run `docker compose pull` any time to get the latest scanned build.
+- **Infrastructure images brought current**: Postgres 12.3 → 17, RabbitMQ 3.8 → 4, nginx 1.19-alpine → stable-alpine.
+- **Closed an actual authentication bypass**: `taiga-events` was letting a client subscribe to project events without checking project membership or token validity first — fixed.
+- **Framework and dependency upgrades**: Django 3.2 → 5.2 LTS, AngularJS 1.5.10 → 1.8.3, jQuery → 3.8.0, bleach (fixed 2 CVEs), removed `python-jose` entirely (fixed 11 CVEs in its dependency chain).
+- **Stopped leaking secrets**: OAuth tokens were being printed to stdout by the Jira/Trello importers — fixed; CI workflow permissions locked down to least-privilege.
+- **Real bugs fixed along the way**: an AngularJS binding-timing bug that broke the profile page, Timeline tab, and several project-creation forms across 9 controllers; a lightbox that showed raw template text instead of rendering; kanban card titles that didn't navigate.
+- **A `TAIGA_SCHEME=http` misconfiguration behind a reverse-TLS-terminating proxy** (a common deployment pattern) was causing mixed-content warnings on media URLs — now documented to use `https` whenever TLS is terminated upstream.
+
+### What's left open
+
+- `taiga-back`: 4 CodeQL alerts for clear-text logging of sensitive data in the Jira/Trello importers (beyond the stdout fix above).
+- `taiga-front`: 11 Dependabot alerts, all in build-time-only dev dependencies (`tar`, `cross-spawn`, `fast-xml-parser`, `decode-uri-component`) pulled in by its old gulp/karma toolchain — not present in the shipped image, but still open.
+- `taiga-front-next`: Dependabot alerts aren't enabled on it yet.
+- The remaining 616 image vulnerabilities are mostly unfixed-upstream issues in Postgres/RabbitMQ/nginx's own Alpine base layers, plus some still-open items in `taiga-back`/`taiga-protected`'s Python/OS layer.
+- `taiga-front` carries 16 pre-existing failing unit tests, unrelated to security, inherited from upstream.
+
+*(This section is kept current by hand as fixes land — if it looks stale, assume it is and ask.)*
+
+### Getting it
+
+```sh
+git clone https://github.com/marshalleq/taiga-docker.git
+cd taiga-docker
+```
+
+Edit `.env` (see **Configuration** below — at minimum set `SECRET_KEY`, `POSTGRES_PASSWORD`, `TAIGA_DOMAIN` and `TAIGA_SCHEME`), then:
+
+```sh
+docker compose pull   # get the latest scanned images
+./launch-taiga.sh     # or: docker compose up -d
+```
 
 > **Note:**
 > You can access the [older docker installation guide](https://docs.taiga.io/setup-production.old.html#setup-prod-with-docker-old) for documentation purposes, intended just for earlier versions of Taiga (prior to ver. 6.6.0)
-
 
 ## Getting Started
 
