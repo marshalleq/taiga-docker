@@ -56,6 +56,21 @@ docker compose pull   # get the latest scanned images
 > **Note:**
 > You can access the [older docker installation guide](https://docs.taiga.io/setup-production.old.html#setup-prod-with-docker-old) for documentation purposes, intended just for earlier versions of Taiga (prior to ver. 6.6.0)
 
+### Upgrading an existing install
+
+This fork bumped Postgres 12 → 17 and RabbitMQ 3.8 → 4. A plain `docker compose pull && docker compose up -d` doesn't carry your data across that Postgres major-version jump safely on its own.
+
+Run `./upgrade-taiga.sh` instead of the pull/up above:
+
+```sh
+git pull
+./upgrade-taiga.sh
+```
+
+It checks whether your running database actually needs the jump. If there's nothing to migrate (a fresh install, or you're already current) it just does the normal pull/up. If it does need migrating, it backs your database up to `backups/` first and prints exactly where, then migrates it. RabbitMQ only ever holds in-flight background jobs (emails, websocket events), so it's recreated fresh — nothing durable lives there.
+
+Want a backup without upgrading anything? `./backup-taiga.sh` on its own does just that.
+
 ## Getting Started
 
 This section intends to explain how to get Taiga up and running in a simple two steps, using **docker** and **docker compose**.
