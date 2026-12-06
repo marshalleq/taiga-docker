@@ -21,6 +21,7 @@ set -eu
 
 cd "$(dirname "$0")"
 set -a
+# shellcheck disable=SC1091
 . ./.env
 set +a
 
@@ -48,8 +49,8 @@ echo "Keep that safe before continuing."
 echo "Stopping the stack..."
 docker compose down
 
-echo "Pulling the new images..."
-docker compose pull
+echo "Pulling the new database and queue images..."
+docker compose pull taiga-db taiga-async-rabbitmq taiga-events-rabbitmq
 
 for svc_dir in "taiga-db /var/lib/postgresql/data" "taiga-async-rabbitmq /var/lib/rabbitmq" "taiga-events-rabbitmq /var/lib/rabbitmq"; do
     svc=${svc_dir% *}
