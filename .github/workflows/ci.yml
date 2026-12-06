@@ -1,0 +1,34 @@
+name: CI
+
+run-name: CI - ${{ github.event.pull_request.title || github.ref_name }}
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Keep the job name "ci" stable: branch protection may refer to it.
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Lint workflow files
+        run: docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.7
+
+      - name: Shellcheck the launch/upgrade scripts
+        run: docker run --rm -v "$PWD":/repo -w /repo koalaman/shellcheck:stable ./*.sh ./.github/scripts/*.sh
+
+      - name: Validate the compose files
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose-inits.yml config -q
+
+      - name: Migration smoke test (Postgres 12 -> this checkout's version)
+        run: .github/scripts/migration-smoke-test.sh

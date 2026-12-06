@@ -17,6 +17,7 @@ set -eu
 
 cd "$(dirname "$0")"
 set -a
+# shellcheck disable=SC1091
 . ./.env
 set +a
 
