@@ -90,6 +90,37 @@ The `!override` tag on `ports` matters - without it, Compose appends to the list
 
 Keep `docker-compose.yml` itself identical to this repo's and your overrides in `docker-compose.override.yml`, and `git pull` + `./upgrade-taiga.sh` keep working exactly as documented below, indefinitely - your customization travels with you across every future update instead of silently diverging from it.
 
+### Migrating from the original taiga-docker
+
+This is for an existing site running `taigaio/taiga-docker` (or any clone of it that isn't already tracking this fork) that you want to move onto the hardened images without losing data. If you're already on this fork, skip to **Upgrading an existing install** below.
+
+**Do this in place, in the directory you already have running.** Compose names your database and media volumes after your directory's name by default. Starting from a fresh clone in a different directory creates new, empty volumes with different names - your real data isn't lost, it's just sitting unattached under the old directory, and Taiga starts with nothing. Staying in place is also what keeps your `.env` - the file with your actual secrets - completely untouched throughout.
+
+1. **Note what you've customized.** Open your current `docker-compose.yml` and check two things: the `taiga-gateway` service's `ports:` line (what host port are you actually serving on?), and the top-level `volumes:` section (does any volume have a `driver_opts:` block, meaning it's bind-mounted to a real folder on disk, or are they all plain Docker-managed volumes with nothing under them?). Write down whatever you find - you'll need it in step 4.
+
+2. **Back up your current compose file, then point this checkout at this fork.** If your directory is a git clone (check with `git status`; if that errors, run `git init && git remote add origin https://github.com/marshalleq/taiga-docker.git` first):
+
+   ```sh
+   cp docker-compose.yml docker-compose.yml.bak-$(date +%Y%m%d)
+   git remote set-url origin https://github.com/marshalleq/taiga-docker.git
+   git fetch origin main
+   git checkout origin/main -- docker-compose.yml launch-taiga.sh taiga-manage.sh backup-taiga.sh upgrade-taiga.sh taiga-gateway .github
+   ```
+
+   This only touches the files listed on that last line. Your `.env` and anything else in the directory are left exactly as they are. (Add `sudo` in front of each line if your deployment directory is root-owned, as many production installs are.)
+
+3. **Put your customizations back.** If step 1 found a non-default port or bind-mounted volumes, write a `docker-compose.override.yml` with what you found, following **Customizing your deployment** above. Running the plain defaults already? Nothing to do here.
+
+4. **Run the actual upgrade:**
+
+   ```sh
+   ./upgrade-taiga.sh
+   ```
+
+   This is the same script described in **Upgrading an existing install** below - it checks your running database's real Postgres version, backs it up first if the 12→17 jump applies, migrates it, and brings the whole stack up on the hardened images.
+
+5. **Check it.** Open your site and log in. If anything's wrong: `cp docker-compose.yml.bak-<date> docker-compose.yml && docker compose up -d` gets your old compose file back, and the pre-migration SQL dump `upgrade-taiga.sh` printed the path to in step 4 has your data from right before it touched anything.
+
 ### Upgrading an existing install
 
 This fork bumped Postgres 12 → 17 and RabbitMQ 3.8 → 4. A plain `docker compose pull && docker compose up -d` doesn't carry your data across that Postgres major-version jump safely on its own.
