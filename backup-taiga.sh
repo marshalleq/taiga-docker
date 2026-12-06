@@ -7,8 +7,9 @@
 # Copyright (c) 2021-present Kaleidos INC
 #
 # Dumps the running taiga-db database to backups/ (or to $1, if given).
-# Safe to run any time the stack is up, upgrade or no upgrade -
-# upgrade-taiga.sh calls this itself before migrating anything.
+# Safe to run any time the stack is up. upgrade-taiga.sh takes its own
+# backup before migrating anything, since that may need a different,
+# older image than the one this script's "docker compose exec" would use.
 #
 # The dump is a full pg_dumpall - it contains your database's actual
 # data, so it's kept out of git and locked down to the owner only.
