@@ -128,6 +128,12 @@ run_scenario() {
     esac
 
     echo "[$name] passed."
+
+    # Both scenarios bind the same host port (9000) for taiga-gateway,
+    # and run sequentially on the same machine - tear this one down
+    # before the next starts, or it fails on a port conflict, not on
+    # anything actually under test.
+    docker compose down -v
 }
 
 run_scenario running no
