@@ -56,6 +56,40 @@ docker compose pull   # get the latest scanned images
 > **Note:**
 > You can access the [older docker installation guide](https://docs.taiga.io/setup-production.old.html#setup-prod-with-docker-old) for documentation purposes, intended just for earlier versions of Taiga (prior to ver. 6.6.0)
 
+### Customizing your deployment (different port, bind-mounted volumes, etc.)
+
+Don't edit `docker-compose.yml` directly for a real site - that turns your clone into a one-off that `git pull` can't cleanly update any more, and nobody else (including future you) can tell what you changed or why.
+
+Instead, add a `docker-compose.override.yml` next to it. Compose loads and merges it automatically - no flags, no change to any command in this README. For example, to serve on port `9001` instead of the default `9000`, and keep your volumes as plain host directories instead of Docker-managed volumes:
+
+```yaml
+services:
+  taiga-gateway:
+    ports: !override
+      - "9001:80"
+
+volumes:
+  taiga-static-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: /srv/taiga/static }
+  taiga-media-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: /srv/taiga/media }
+  taiga-db-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: /srv/taiga/db }
+  taiga-async-rabbitmq-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: /srv/taiga/async-rabbitmq }
+  taiga-events-rabbitmq-data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: /srv/taiga/events-rabbitmq }
+```
+
+The `!override` tag on `ports` matters - without it, Compose appends to the list instead of replacing it, and you'd end up publishing *both* ports. Mapping-valued overrides like `driver_opts` don't need it; they merge in cleanly on their own.
+
+Keep `docker-compose.yml` itself identical to this repo's and your overrides in `docker-compose.override.yml`, and `git pull` + `./upgrade-taiga.sh` keep working exactly as documented below, indefinitely - your customization travels with you across every future update instead of silently diverging from it.
+
 ### Upgrading an existing install
 
 This fork bumped Postgres 12 → 17 and RabbitMQ 3.8 → 4. A plain `docker compose pull && docker compose up -d` doesn't carry your data across that Postgres major-version jump safely on its own.
