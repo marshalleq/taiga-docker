@@ -120,6 +120,16 @@ echo "Restoring your data into the new version..."
 # expected noise, not a failure; psql keeps going and restores the rest.
 docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d postgres <"$dump"
 
+# The dump's own ALTER ROLE statement just restored whatever password the
+# old database actually had - which drifts from .env's current value
+# whenever a password gets rotated in .env without someone also updating
+# the live database (a Postgres image only applies POSTGRES_PASSWORD when
+# it initializes an empty data directory, never on a later start against
+# existing data). Every other service connects using .env's value, so
+# force the role back onto it, rather than leaving everything else broken.
+docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d postgres \
+    -c "ALTER ROLE \"$POSTGRES_USER\" WITH PASSWORD '$POSTGRES_PASSWORD';" >/dev/null
+
 echo "Starting the rest of the stack..."
 docker compose up -d
 

@@ -72,6 +72,15 @@ run_scenario() {
     docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d taiga \
         -c "CREATE TABLE canary(id int); INSERT INTO canary VALUES (1);" >/dev/null
 
+    # A real install's role password can drift from .env's current value
+    # (it only gets applied when a data directory is first initialized,
+    # never on a later start against existing data - .env can be rotated
+    # independently of what's actually stored). Simulate that drift so
+    # the assertions below only pass if the migration actually corrects
+    # it, not just because it never diverged in this test.
+    docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d postgres \
+        -c "ALTER ROLE \"$POSTGRES_USER\" WITH PASSWORD 'some-old-forgotten-password';" >/dev/null
+
     if [ "$stop_before_upgrade" = "yes" ]; then
         echo "[$name] stopping the old stack before swapping the compose file..."
         docker compose down
@@ -85,6 +94,17 @@ run_scenario() {
     row=$(docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d taiga -tAc "SELECT id FROM canary;")
     [ "$row" = "1" ] || {
         echo "[$name] canary row missing after migration" >&2
+        exit 1
+    }
+
+    # docker compose exec talks over the trusted local socket, which
+    # never checks a password at all - it would pass even with the
+    # drifted password still in place. Use a real TCP connection, the
+    # same way taiga-back actually connects, to prove it was fixed.
+    row=$(PGPASSWORD="$POSTGRES_PASSWORD" docker compose exec -T -e PGPASSWORD taiga-db \
+        psql -h 127.0.0.1 -U "$POSTGRES_USER" -d taiga -tAc "SELECT id FROM canary;")
+    [ "$row" = "1" ] || {
+        echo "[$name] couldn't connect over TCP with .env's password after migration" >&2
         exit 1
     }
 
