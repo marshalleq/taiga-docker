@@ -127,8 +127,16 @@ docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d postgres <"$dump"
 # it initializes an empty data directory, never on a later start against
 # existing data). Every other service connects using .env's value, so
 # force the role back onto it, rather than leaving everything else broken.
-docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d postgres \
-    -c "ALTER ROLE \"$POSTGRES_USER\" WITH PASSWORD '$POSTGRES_PASSWORD';" >/dev/null
+# Passed through an env var and read back with \getenv, never as a SQL
+# literal or a command-line argument, so it can't break on a quote in
+# the password and never shows up in argv (docker top / ps) or the
+# server log.
+docker compose exec -T -e NEW_POSTGRES_PASSWORD="$POSTGRES_PASSWORD" taiga-db \
+    psql -U "$POSTGRES_USER" -d postgres -v user="$POSTGRES_USER" >/dev/null <<'SQL'
+SET log_statement = 'none';
+\getenv pw NEW_POSTGRES_PASSWORD
+ALTER ROLE :"user" WITH PASSWORD :'pw';
+SQL
 
 echo "Starting the rest of the stack..."
 docker compose up -d
