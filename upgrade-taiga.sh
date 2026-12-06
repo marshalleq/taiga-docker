@@ -40,11 +40,10 @@ fi
 
 echo "Running Postgres $current_pg_major, this checkout needs $target_pg_major - migrating."
 
-mkdir -p backups
 dump="backups/taiga-db-$(date +%Y%m%d-%H%M%S).sql"
 echo "Backing up your database first..."
-docker compose exec -T taiga-db pg_dumpall -U "$POSTGRES_USER" >"$dump"
-echo "Backed up to $dump ($(du -h "$dump" | cut -f1)) - keep this safe before continuing."
+./backup-taiga.sh "$dump"
+echo "Keep that safe before continuing."
 
 echo "Stopping the stack..."
 docker compose down
