@@ -130,11 +130,14 @@ docker compose exec -T taiga-db psql -U "$POSTGRES_USER" -d postgres <"$dump"
 # Passed through an env var and read back with \getenv, never as a SQL
 # literal or a command-line argument, so it can't break on a quote in
 # the password and never shows up in argv (docker top / ps) or the
-# server log.
-docker compose exec -T -e NEW_POSTGRES_PASSWORD="$POSTGRES_PASSWORD" taiga-db \
+# server log. .env is already sourced under "set -a" above, so
+# POSTGRES_PASSWORD is already exported - naming it bare here (no
+# "=value") makes docker compose read that existing value rather than
+# putting it on this command's own argv.
+docker compose exec -T -e POSTGRES_PASSWORD taiga-db \
     psql -U "$POSTGRES_USER" -d postgres -v user="$POSTGRES_USER" >/dev/null <<'SQL'
 SET log_statement = 'none';
-\getenv pw NEW_POSTGRES_PASSWORD
+\getenv pw POSTGRES_PASSWORD
 ALTER ROLE :"user" WITH PASSWORD :'pw';
 SQL
 
