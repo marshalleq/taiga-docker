@@ -108,6 +108,21 @@ services:
     # volumes:
     #   - ./conf.json:/usr/share/nginx/html/conf.json
 
+  taiga-front-rust:
+    image: ghcr.io/marshalleq/taiga-front-rust:latest
+    environment:
+      # The browser fetches this directly, so it must be the scheme the
+      # browser actually sees - not TAIGA_SCHEME, which is the internal
+      # gateway's own scheme and stays "http" behind a TLS-terminating
+      # reverse proxy (see "URLs settings" below). Hardcoded https here
+      # rather than reusing a var that means something different.
+      TAIGA_API_URL: "https://${TAIGA_DOMAIN}/api/v1"
+      # ...your customizations go here
+    ports:
+      - "9002:80"
+    networks:
+      - taiga
+
   taiga-events:
     image: ghcr.io/marshalleq/taiga-events:latest
     environment:
