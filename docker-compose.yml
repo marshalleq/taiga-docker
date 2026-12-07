@@ -60,6 +60,14 @@ services:
     volumes: *default-back-volumes
     networks:
       - taiga
+    # No curl/wget in this image (see docker/Dockerfile upstream) - plain
+    # Python is always there, so it checks readiness itself.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/', timeout=3)"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
     depends_on:
       taiga-db:
         condition: service_healthy
@@ -108,6 +116,21 @@ services:
     # volumes:
     #   - ./conf.json:/usr/share/nginx/html/conf.json
 
+  taiga-front-rust:
+    image: ghcr.io/marshalleq/taiga-front-rust:latest
+    environment:
+      # The browser fetches this directly, so it must be the scheme the
+      # browser actually sees - not TAIGA_SCHEME, which is the internal
+      # gateway's own scheme and stays "http" behind a TLS-terminating
+      # reverse proxy (see "URLs settings" below). Hardcoded https here
+      # rather than reusing a var that means something different.
+      TAIGA_API_URL: "https://${TAIGA_DOMAIN}/api/v1"
+      # ...your customizations go here
+    ports:
+      - "9002:80"
+    networks:
+      - taiga
+
   taiga-events:
     image: ghcr.io/marshalleq/taiga-events:latest
     environment:
@@ -119,11 +142,19 @@ services:
       TAIGA_API_URL: "http://taiga-back:8000"
     networks:
       - taiga
+    # No curl/wget in this image either (see docker/Dockerfile upstream) -
+    # a plain TCP connect proves node is actually listening on 8888.
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(8888,'localhost').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
     depends_on:
       taiga-events-rabbitmq:
         condition: service_started
       taiga-back:
-        condition: service_started
+        condition: service_healthy
 
   taiga-events-rabbitmq:
     image: rabbitmq:4-management-alpine
@@ -156,10 +187,18 @@ services:
       - taiga-media-data:/taiga/media
     networks:
       - taiga
+    # Plain `service_started` (the short-form list's default) only waits for
+    # the container to launch, not for gunicorn/node to actually be
+    # listening - that gap is exactly what produced the "Connection
+    # refused" 502s seen after a redeploy, before taiga-back/taiga-events
+    # had finished booting.
     depends_on:
-      - taiga-front
-      - taiga-back
-      - taiga-events
+      taiga-front:
+        condition: service_started
+      taiga-back:
+        condition: service_healthy
+      taiga-events:
+        condition: service_healthy
 
 volumes:
   taiga-static-data:
