@@ -19,6 +19,21 @@
 set -eu
 
 cd "$(dirname "$0")"
+
+# This script only ever acts on the docker-compose.yml already on disk -
+# it never looks at git. Running it without pulling first silently
+# re-deploys the *old* compose file (same images, same healthchecks,
+# same bug fixes missing) while looking exactly like a real update, which
+# is as confusing as it sounds. README.md already documents "git pull"
+# as the step before this one; make that the actual behaviour instead of
+# a step someone can forget. --ff-only refuses to guess at a merge if
+# this checkout has diverged (for example, docker-compose.yml edited
+# directly against the README's advice) - fix that first, then rerun.
+if [ -d .git ]; then
+    echo "Checking for upstream changes..."
+    git pull --ff-only
+fi
+
 set -a
 # shellcheck disable=SC1091
 . ./.env
