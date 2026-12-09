@@ -62,12 +62,22 @@ services:
       - taiga
     # No curl/wget in this image (see docker/Dockerfile upstream) - plain
     # Python is always there, so it checks readiness itself.
+    #
+    # start_period is generous on purpose: the entrypoint's `chown -R
+    # taiga:taiga` over the static/media volumes runs before gunicorn
+    # starts, and on at least one host that alone has taken 80s+ on a
+    # fresh container, well past the old 10s+30*2s=70s window. A false
+    # "unhealthy" here isn't just cosmetic - taiga-events/taiga-gateway
+    # wait on this healthcheck via `depends_on: condition: service_healthy`,
+    # so compose aborts starting them, and a watcher that restarts
+    # unhealthy containers (e.g. Arcane's auto-heal) can kill gunicorn
+    # mid-boot and restart the whole wait.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/', timeout=3)"]
       interval: 2s
       timeout: 5s
       retries: 30
-      start_period: 10s
+      start_period: 120s
     depends_on:
       taiga-db:
         condition: service_healthy
